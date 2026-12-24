@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text Classification API</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: #f6f7f9;
+    color: #1a1d23;
+    min-height: 100vh;
+  }
+  header {
+    background: #ffffff;
+    border-bottom: 1px solid #e2e5ea;
+    padding: 16px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  header h1 { font-size: 20px; font-weight: 650; }
+  header p { font-size: 13px; color: #5b6270; margin-top: 2px; }
+  .status {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #eef2f7;
+    color: #5b6270;
+    border: 1px solid #e2e5ea;
+  }
+  .status.ok { background: #e6f4ea; color: #137333; border-color: #b7dfc2; }
+  main { max-width: 760px; margin: 32px auto; padding: 0 16px 40px; }
+  .card {
+    background: #ffffff;
+    border: 1px solid #e2e5ea;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  textarea {
+    width: 100%;
+    min-height: 96px;
+    padding: 12px;
+    font-size: 15px;
+    font-family: inherit;
+    border: 1px solid #c9ced8;
+    border-radius: 8px;
+    resize: vertical;
+  }
+  textarea:focus { outline: 2px solid #4f46e5; outline-offset: 1px; border-color: #4f46e5; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 18px; }
+  .examples button {
+    font-size: 13px;
+    padding: 7px 12px;
+    background: #ffffff;
+    color: #333947;
+    border: 1px solid #c9ced8;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .examples button:hover { background: #eef2f7; }
+  #classifyBtn {
+    font-size: 15px;
+    font-weight: 600;
+    padding: 12px 28px;
+    background: #4f46e5;
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  #classifyBtn:hover { background: #4338ca; }
+  #classifyBtn:disabled { background: #9aa3b2; cursor: wait; }
+  .result-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .category {
+    font-size: 22px;
+    font-weight: 700;
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: #eef2f7;
+    color: #333947;
+  }
+  .category.Complaint { background: #fdecea; color: #b3261e; }
+  .category.Query { background: #e8f0fe; color: #1a56db; }
+  .category.Feedback { background: #e6f4ea; color: #137333; }
+  .category.Other { background: #eef2f7; color: #5b6270; }
+  .confidence-text { font-size: 15px; color: #333947; }
+  .confidence-text strong { font-size: 18px; }
+  .bar-track {
+    height: 10px;
+    background: #e2e5ea;
+    border-radius: 5px;
+    margin: 16px 0 6px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; width: 0; background: #4f46e5; border-radius: 5px; transition: width 0.3s ease; }
+  .bar-labels { display: flex; justify-content: space-between; font-size: 12px; color: #5b6270; }
+  pre {
+    background: #14181f;
+    color: #d6deeb;
+    font-size: 13px;
+    line-height: 1.55;
+    padding: 14px 16px;
+    border-radius: 8px;
+    overflow-x: auto;
+    margin-top: 18px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .hint { font-size: 13px; color: #5b6270; line-height: 1.6; }
+  .hint code { background: #eef2f7; padding: 1px 6px; border-radius: 4px; font-size: 12.5px; }
+  .error { color: #b3261e; font-size: 14px; font-weight: 600; }
+  h2 { font-size: 15px; font-weight: 650; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Text Classification API</h1>
+    <p>Java + Spring Boot &middot; AI-assisted classification into Complaint, Query, Feedback or Other</p>
+  </div>
+  <span class="status" id="serverStatus">Server: checking...</span>
+</header>
+
+<main>
+  <section class="card">
+    <label for="textInput">Message to classify</label>
+    <textarea id="textInput">My order arrived damaged and nobody replied to my mail</textarea>
+
+    <div class="examples">
+      <button type="button" data-example="My order arrived damaged and nobody replied to my mail">Complaint example</button>
+      <button type="button" data-example="What are your delivery charges for Kolkata?">Query example</button>
+      <button type="button" data-example="The new app design looks clean and easy to use">Feedback example</button>
+      <button type="button" data-example="Meeting moved to 4 PM tomorrow">Other example</button>
+    </div>
+
+    <button type="button" id="classifyBtn">Classify</button>
+  </section>
+
+  <section class="card" id="resultCard">
+    <h2>Result</h2>
+    <div id="resultBody">
+      <p class="hint">Press Classify and the result will appear here.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>API</h2>
+    <p class="hint">
+      This page calls <code>POST /api/classify</code> with JSON body
+      <code>{ "text": "..." }</code> and shows the response
+      <code>{ "category": "...", "confidence": 0.92 }</code>.
+      The page is only a demo; the assignment deliverable is the API itself.
+    </p>
+  </section>
+</main>
+
+<script>
+  var textInput = document.getElementById('textInput');
+  var classifyBtn = document.getElementById('classifyBtn');
+  var resultBody = document.getElementById('resultBody');
+  var serverStatus = document.getElementById('serverStatus');
+
+  fetch('/health')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      if (data.status === 'ok') {
+        serverStatus.textContent = 'Server: ok';
+        serverStatus.classList.add('ok');
+      }
+    })
+    .catch(function () { serverStatus.textContent = 'Server: not reachable'; });
+
+  document.querySelectorAll('[data-example]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      textInput.value = btn.getAttribute('data-example');
+      classify();
+    });
+  });
+
+  classifyBtn.addEventListener('click', classify);
+
+  function classify() {
+    var text = textInput.value.trim();
+    classifyBtn.disabled = true;
+    classifyBtn.textContent = 'Classifying...';
+    resultBody.innerHTML = '<p class="hint">Waiting for the API response...</p>';
+
+    fetch('/api/classify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: text })
+    })
+      .then(function (r) {
+        return r.json().then(function (data) { return { ok: r.ok, data: data }; });
+      })
+      .then(function (res) {
+        if (!res.ok) {
+          resultBody.innerHTML = '<p class="error">' + escapeHtml(res.data.error || 'Request failed') + '</p>'
+            + '<pre>' + escapeHtml(JSON.stringify(res.data, null, 2)) + '</pre>';
+          return;
+        }
+        var percent = Math.round(res.data.confidence * 100);
+        resultBody.innerHTML =
+          '<div class="result-head">'
+          + '<span class="category ' + escapeHtml(res.data.category) + '">' + escapeHtml(res.data.category) + '</span>'
+          + '<span class="confidence-text">Confidence <strong>' + percent + '%</strong> (' + res.data.confidence + ')</span>'
+          + '</div>'
+          + '<div class="bar-track"><div class="bar-fill" style="width:' + percent + '%"></div></div>'
+          + '<div class="bar-labels"><span>0</span><span>Confidence</span><span>1</span></div>'
+          + '<pre>POST /api/classify\n' + escapeHtml(JSON.stringify({ text: text }, null, 2))
+          + '\n\nResponse\n' + escapeHtml(JSON.stringify(res.data, null, 2)) + '</pre>';
+      })
+      .catch(function () {
+        resultBody.innerHTML = '<p class="error">Could not reach the server. Is it running?</p>';
+      })
+      .finally(function () {
+        classifyBtn.disabled = false;
+        classifyBtn.textContent = 'Classify';
+      });
+  }
+
+  function escapeHtml(value) {
+    return String(value)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+</script>
+</body>
+</html>
